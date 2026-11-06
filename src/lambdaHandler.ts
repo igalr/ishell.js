@@ -143,8 +143,8 @@ export const handleLambdaTrigger = async (
   }
 };
 
-let lambdaInvocationEndHook: (() => void) | null = null;
+let lambdaInvocationEndHook: (() => void | Promise<void>) | null = null;
 
-export const setLambdaInvocationEndHook = (hook: () => void) => {
+export const setLambdaInvocationEndHook = (hook: () => void | Promise<void>) => {
   lambdaInvocationEndHook = hook;
 };

@@ -11,7 +11,32 @@ export interface ParamDefinition {
   description?: string;
 }
 
-export type ActionResult = Promise<Response | APIInterface>;
+/** Query, path and header values handed to an action, keyed by param name. */
+export type ActionParams = Record<string, any>;
+
+/** Request headers handed to an action (lower-cased keys when coming over HTTP). */
+export type ActionHeaders = Record<string, string>;
+
+/** What an action returns: a leaf `Response`, or a sub-API to keep routing into. Sync or async. */
+export type ActionResult = Response | APIInterface | Promise<Response | APIInterface>;
+
+/** Signature of a schema node's `action`. `body` is the parsed request payload, or null. */
+export type Action = (params: ActionParams, body: any, headers: ActionHeaders) => ActionResult;
+
+/** OpenAPI-style description of a node's request body. `format` sets the content type (default application/json). */
+export interface BodySchema {
+  type?: string;
+  description?: string;
+  format?: string;
+  properties?: Record<string, unknown>;
+  required?: string[];
+  [key: string]: unknown;
+}
+
+export interface ResponseDescription {
+  description: string;
+  [key: string]: unknown;
+}
 
 export interface SchemaNode {
   method?: string;
@@ -21,13 +46,9 @@ export interface SchemaNode {
   api?: boolean;
   toplevel?: boolean;
   params?: Record<string, ParamDefinition>;
-  body?: object;
-  responses?: Record<string, { description: string }>;
-  action: (
-    params: Record<string, string | number | boolean>,
-    body: object | null,
-    headers: Record<string, string>
-  ) => ActionResult;
+  body?: BodySchema;
+  responses?: Record<string | number, ResponseDescription>;
+  action: Action;
 }
 
 export type Schema = Record<string, SchemaNode>;
@@ -49,10 +70,10 @@ export class APIInterface {
 
   async execute(
     path: string | string[],
-    params: Record<string, string | number | boolean>,
+    params: ActionParams,
     methods: string,
-    body: object | null,
-    headers: Record<string, string> = {}
+    body: any,
+    headers: ActionHeaders = {}
   ): Promise<Response> {
     if (!Array.isArray(path)) path = [path];
     const pathinit = path.join('/');
@@ -65,10 +86,10 @@ export class APIInterface {
 
   async exrec(
     path: string[],
-    params: Record<string, string | number | boolean>,
+    params: ActionParams,
     _methods: string,
-    body: object | null,
-    headers: Record<string, string> = {}
+    body: any,
+    headers: ActionHeaders = {}
   ): Promise<Response | APIInterface> {
     let currentAPI: APIInterface = this;
     while (path.length > 0) {
@@ -98,14 +119,14 @@ export class APIInterface {
     return new ResponseJSON(d);
   }
 
-  addHandler(key: string, handler: SchemaNode['action']): void {
+  addHandler(key: string, handler: Action): void {
     this.#schema[key] = {
       method: 'post',
       action: handler,
     };
   }
 
-  addLambdaSimulator(simulator: () => Promise<APIInterface>): void {
+  addLambdaSimulator(simulator: () => APIInterface | Promise<APIInterface>): void {
     const allowList = process.env.ALLOW_API?.split(',').map(s => s.trim()) || ['all'];
     const denyList = process.env.DENY_API?.split(',').map(s => s.trim()) || [];
     if (denyList.indexOf('lambda') >= 0) return;
@@ -158,7 +179,7 @@ export class APIInterface {
     return method;
   }
 
-  confirmAPIKey(headers: Record<string, string>, apiKey: string | undefined): void {
+  confirmAPIKey(headers: ActionHeaders, apiKey: string | undefined): void {
     if (apiKey) {
       const provided = headers['x-api-key'];
       if (!provided || provided !== apiKey) {

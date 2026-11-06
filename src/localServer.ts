@@ -12,7 +12,7 @@ import http from "http";
 export const localServer = (target: APIInterface): Promise<http.Server> => {
   const app = express();
 
-  app.use(express.json());
+  app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || "10mb" }));
   app.use(cors());
 
   app.use(
