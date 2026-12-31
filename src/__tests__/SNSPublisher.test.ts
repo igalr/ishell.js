@@ -1,11 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-// Mock AWS SDK modules before importing SNSPublisher
+// Mock AWS SDK modules before importing SNSPublisher.
+// SNSClient and PublishCommand are called with `new`, so their mocks can't be arrow functions.
 vi.mock('@aws-sdk/client-sns', () => ({
-  SNSClient: vi.fn().mockImplementation(() => ({
-    send: vi.fn().mockResolvedValue({ MessageId: 'mock-id' }),
-  })),
-  PublishCommand: vi.fn().mockImplementation((input) => ({ input })),
+  SNSClient: vi.fn().mockImplementation(function () {
+    return { send: vi.fn().mockResolvedValue({ MessageId: 'mock-id' }) };
+  }),
+  PublishCommand: vi.fn().mockImplementation(function (input) {
+    return { input };
+  }),
 }));
 
 vi.mock('@aws-sdk/credential-providers', () => ({

@@ -40,11 +40,12 @@ describe('ExpressURLHandler', () => {
     const h = new ExpressURLHandler(makeInput('/v1/data', 'POST'));
     expect(h.payload).toEqual({ x: 1 });
   });
-  it('processResponse returns Lambda-shaped object', () => {
+  it('processResponse passes the Response through', () => {
     const h = new ExpressURLHandler(makeInput('/x'));
     const resp = new ResponseJSON({ ok: true });
-    const out = h.processResponse(resp, {}) as { statusCode: number; body: string; headers: Record<string, string> };
-    expect(out.statusCode).toBe(200);
+    const out = h.processResponse(resp, {});
+    expect(out.returnCode).toBe(200);
     expect(out.headers['Content-Type']).toBe('application/json');
+    expect(out.content).toBe('{"ok":true}');
   });
 });

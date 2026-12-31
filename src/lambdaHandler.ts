@@ -137,8 +137,12 @@ export const handleLambdaTrigger = async (
         "Internal Application Error",
     };
   } finally {
-    if (lambdaInvocationEndHook) {
-      lambdaInvocationEndHook();
+    // Lambda may freeze the process once we return, so wait for the hook to finish.
+    // A failing hook is logged and must not replace the response.
+    try {
+      await lambdaInvocationEndHook?.();
+    } catch (err) {
+      console.error("Lambda invocation end hook failed", err);
     }
   }
 };
